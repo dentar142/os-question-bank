@@ -565,10 +565,21 @@ var CHAPTERS = (function(){
 })();
 var CHNAME = {};
 for(var _c = 0; _c < CHAPTERS.length; _c++){ CHNAME[CHAPTERS[_c].id] = CHAPTERS[_c].name; }
+// 筛选标签显示整份题库的总数，切题和作答时不变。
+var FILTER_TOTALS = (function(){
+  var src = new Map(), kind = new Map(), chapter = new Map();
+  function add(map, key){ map.set(key, (map.get(key) || 0) + 1); }
+  Q.forEach(function(q){
+    add(src, q.src);
+    add(kind, q.type);
+    add(chapter, String(q.ch));
+  });
+  return { src: src, kind: kind, chapter: chapter };
+})();
 var KIND_LIST = (function(){
   var out = [];
   for(var i = 0; i < KIND_DEF.length; i++){
-    if(countBy(function(q){ return q.type === KIND_DEF[i].key; }) > 0) out.push(KIND_DEF[i]);
+    if(FILTER_TOTALS.kind.has(KIND_DEF[i].key)) out.push(KIND_DEF[i]);
   }
   return out;
 })();
@@ -836,15 +847,13 @@ function renderStats(){
 }
 
 /* ---------- 渲染：筛选 ---------- */
-function countBy(fn){ var n=0; for(var i=0;i<Q.length;i++) if(fn(Q[i])) n++; return n; }
-
 function renderFilters(){
   var gs = document.getElementById('gSrc');
   var srcOpts = [['all', '全部']];
   for(var si = 0; si < SRC_LIST.length; si++){ srcOpts.push([SRC_LIST[si].key, SRC_LIST[si].label]); }
   gs.innerHTML = '';
   srcOpts.forEach(function(p){
-    var n = p[0] === 'all' ? Q.length : countBy(function(q){ return q.src === p[0]; });
+    var n = p[0] === 'all' ? Q.length : (FILTER_TOTALS.src.get(p[0]) || 0);
     var b = document.createElement('button');
     b.className = 'chip' + (S.src === p[0] ? ' on' : '');
     b.innerHTML = p[1] + '<span class="n">' + n + '</span>';
@@ -857,7 +866,7 @@ function renderFilters(){
   for(var ki = 0; ki < KIND_LIST.length; ki++){ kindOpts.push([KIND_LIST[ki].key, KIND_LIST[ki].short || KIND_LIST[ki].label]); }
   gk.innerHTML = '';
   kindOpts.forEach(function(p){
-    var n = p[0] === 'all' ? Q.length : countBy(function(q){ return q.type === p[0]; });
+    var n = p[0] === 'all' ? Q.length : (FILTER_TOTALS.kind.get(p[0]) || 0);
     var b = document.createElement('button');
     b.className = 'chip' + (S.kind === p[0] ? ' on' : '');
     b.innerHTML = p[1] + '<span class="n">' + n + '</span>';
@@ -867,14 +876,14 @@ function renderFilters(){
 
   var gc = document.getElementById('gCh');
   gc.innerHTML = '';
-  CHAPTERS.forEach(function(cp){
+  CHAPTERS.forEach(function(cp, index){
     var c = cp.id;
-    var n = countBy(function(q){ return String(q.ch) === String(c); });
+    var n = FILTER_TOTALS.chapter.get(String(c));
     var lab = document.createElement('label');
     lab.className = 'crow';
     var on = S.ch.indexOf(String(c)) >= 0;
     lab.innerHTML = '<input type="checkbox" data-ch="' + c + '"' + (on ? ' checked' : '') +
-      '><i class="cbox"></i><span class="ci">' + padIndex(CHAPTERS.indexOf(cp) + 1) + '</span><span class="cn">' + cp.name +
+      '><i class="cbox"></i><span class="ci">' + padIndex(index + 1) + '</span><span class="cn">' + cp.name +
       '</span><span class="cc">' + n + '</span>';
     lab.querySelector('input').onchange = function(e){
       var v = String(c), k = S.ch.indexOf(v);
