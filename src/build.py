@@ -54,11 +54,18 @@ def check(cfg):
         keys = [o[0] for o in opts]
         if len(set(keys)) != len(keys):
             die(tag + " 选项 key 重复")
-        for a in q["ans"]:
+        answers = q["ans"]
+        if not isinstance(answers, list) or not answers:
+            die(tag + " 答案必须是非空数组")
+        if kinds_by_label[q["kind"]] in ("judge", "single") and len(answers) != 1:
+            die(tag + " 判断题和单选题只能有一个答案")
+        for a in answers:
+            if not isinstance(a, str):
+                die(tag + " 答案 key 必须是字符串")
             if a not in keys:
                 die(tag + " 答案 " + a + " 不在选项里")
-        if not q["ans"]:
-            die(tag + " 没有答案")
+        if len(set(answers)) != len(answers):
+            die(tag + " 答案 key 重复")
     return meta, qs
 
 
